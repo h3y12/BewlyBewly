@@ -58,7 +58,9 @@ export interface Settings {
   sidebarPosition: 'left' | 'right'
   autoHideSidebar: boolean
 
-  theme: 'light' | 'dark' | 'auto'
+  theme: 'light' | 'dark' | 'auto' | 'schedule'
+  themeLightAt: string
+  themeDarkAt: string
   themeColor: string
   useLinearGradientThemeColorBackground: boolean
   wallpaperMode: 'buildIn' | 'byUrl'
@@ -163,6 +165,8 @@ export const originalSettings: Settings = {
   autoHideSidebar: false,
 
   theme: 'auto',
+  themeLightAt: '07:00',
+  themeDarkAt: '19:00',
   themeColor: '#00a1d6',
   useLinearGradientThemeColorBackground: false,
   wallpaperMode: 'buildIn',

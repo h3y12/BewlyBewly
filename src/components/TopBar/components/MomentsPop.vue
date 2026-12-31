@@ -164,11 +164,7 @@ function getTopBarMoments() {
       if (res.code === 0) {
         const { has_more, items, offset, update_baseline, update_num } = res.data
 
-        if (!has_more) {
-          noMoreContent.value = true
-          return
-        }
-
+        noMoreContent.value = !has_more
         newMomentsCount.value = update_num
         momentUpdateBaseline.value = update_baseline
         momentOffset.value = offset

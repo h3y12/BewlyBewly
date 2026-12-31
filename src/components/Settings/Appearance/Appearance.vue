@@ -48,6 +48,7 @@ const themeOptions = computed<Array<{ value: string, label: string }>>(() => {
       label: t('settings.theme_opt.auto'),
       value: 'auto',
     },
+    { label: '定时切换', value: 'schedule' },
   ]
 })
 
@@ -69,6 +70,19 @@ function changeWallpaper(url: string) {
 
   settings.value.wallpaper = url
 }
+
+function setTime(event: Event, key: 'themeLightAt' | 'themeDarkAt') {
+  const input = event.target as HTMLInputElement
+  const other = key === 'themeLightAt' ? 'themeDarkAt' : 'themeLightAt'
+  if (!input.value || input.value === settings.value[other]) {
+    input.value = settings.value[key]
+    input.setCustomValidity('请填写两个不同的切换时间')
+    input.reportValidity()
+    input.setCustomValidity('')
+    return
+  }
+  settings.value[key] = input.value
+}
 </script>
 
 <template>
@@ -77,6 +91,14 @@ function changeWallpaper(url: string) {
       <SettingsItem :title="$t('settings.theme')">
         <Select v-model="settings.theme" w-full :options="themeOptions" />
       </SettingsItem>
+      <template v-if="settings.theme === 'schedule'">
+        <SettingsItem title="切换到浅色">
+          <input type="time" :value="settings.themeLightAt" @change="setTime($event, 'themeLightAt')">
+        </SettingsItem>
+        <SettingsItem title="切换到深色">
+          <input type="time" :value="settings.themeDarkAt" @change="setTime($event, 'themeDarkAt')">
+        </SettingsItem>
+      </template>
       <SettingsItem :title="$t('settings.theme_color')">
         <div flex="~ gap-2 wrap" justify-end>
           <div

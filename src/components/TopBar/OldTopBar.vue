@@ -181,7 +181,6 @@ const moments = useDelayedHover({
   beforeEnter: () => closeAllTopBarPopup('moments'),
   enter: () => {
     popupVisible.moments = true
-    momentsPopRef.value && momentsPopRef.value.checkIfHasNewMomentsThenUpdateMoments()
   },
   leave: () => {
     popupVisible.moments = false
@@ -701,7 +700,7 @@ defineExpose({
                   </ALink>
 
                   <Transition name="slide-in">
-                    <MomentsPop v-show="popupVisible.moments" ref="momentsPopRef" class="bew-popover" />
+                    <MomentsPop v-if="popupVisible.moments" ref="momentsPopRef" class="bew-popover" />
                   </Transition>
                 </div>
 

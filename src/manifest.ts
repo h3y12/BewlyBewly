@@ -11,8 +11,9 @@ export async function getManifest() {
   // can also be conditional based on your need
   const manifest: Manifest.WebExtensionManifest = {
     manifest_version: 3,
-    name: `${pkg.displayName || pkg.name}${isDev ? ' Dev' : ''}`,
+    name: `${pkg.displayName || pkg.name}（本地修复版）${isDev ? ' Dev' : ''}`,
     version: pkg.version,
+    version_name: '0.41.1-local-fix.3',
     description: pkg.description,
     homepage_url: pkg.homepage,
     // action: {

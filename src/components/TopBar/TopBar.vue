@@ -663,7 +663,7 @@ defineExpose({
 
                   <Transition name="slide-in">
                     <MomentsPop
-                      v-show="popupVisible.moments"
+                      v-if="popupVisible.moments"
                       ref="momentsTransformer"
                       class="bew-popover"
                       @click.stop="() => {}"

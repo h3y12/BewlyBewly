@@ -1,4 +1,4 @@
-import { usePreferredDark } from '@vueuse/core'
+import { useNow, usePreferredDark } from '@vueuse/core'
 
 import { settings } from '~/logic'
 import { runWhenIdle } from '~/utils/lazyLoad'
@@ -6,9 +6,18 @@ import { setCookie } from '~/utils/main'
 import { executeTimes } from '~/utils/timer'
 
 export function useDark() {
+  const now = useNow({ interval: 10000 })
   const isPreferredDark = usePreferredDark()
   const currentSystemColorScheme = computed(() => isPreferredDark.value ? 'dark' : 'light')
   const currentAppColorScheme = computed((): 'dark' | 'light' => {
+    if (settings.value.theme === 'schedule') {
+      const { themeLightAt = '07:00', themeDarkAt = '19:00' } = settings.value
+      const time = now.value.toTimeString().slice(0, 5)
+      const light = themeLightAt < themeDarkAt
+        ? time >= themeLightAt && time < themeDarkAt
+        : time >= themeLightAt || time < themeDarkAt
+      return light ? 'light' : 'dark'
+    }
     if (settings.value.theme !== 'auto')
       return settings.value.theme
     else
@@ -20,7 +29,7 @@ export function useDark() {
   // Watch for changes in the 'settings.value.theme' variable and add the 'dark' class to the 'mainApp' element
   // to prevent some Unocss dark-specific styles from failing to take effect
   watch(
-    () => [settings.value.theme, isPreferredDark.value],
+    currentAppColorScheme,
     () => {
       setAppAppearance()
     },
@@ -96,7 +105,9 @@ export function useDark() {
 
   function toggleDark(e: MouseEvent) {
     const updateThemeSettings = () => {
-      if (currentAppColorScheme.value !== currentSystemColorScheme.value)
+      if (settings.value.theme === 'schedule')
+        settings.value.theme = isDark.value ? 'light' : 'dark'
+      else if (currentAppColorScheme.value !== currentSystemColorScheme.value)
         settings.value.theme = 'auto'
       else
         settings.value.theme = isPreferredDark.value ? 'light' : 'dark'

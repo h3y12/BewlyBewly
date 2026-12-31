@@ -7,7 +7,18 @@ import api from '~/utils/api'
 import { calcCurrentTime } from '~/utils/dataFormatter'
 import { getCSRF, removeHttpFromUrl } from '~/utils/main'
 
-const watchLaterList = reactive<VideoItem[]>([])
+const watchLaterList = shallowRef<VideoItem[]>([])
+const page = ref(1)
+const pageSize = 20
+const pages = computed(() => Math.max(1, Math.ceil(watchLaterList.value.length / pageSize)))
+const visibleItems = computed(() => watchLaterList.value.slice((page.value - 1) * pageSize, page.value * pageSize))
+const failed = ref(false)
+const panel = ref<HTMLElement>()
+
+function changePage(value: number) {
+  page.value = value
+  panel.value?.scrollTo(0, 0)
+}
 const isLoading = ref<boolean>()
 const viewAllUrl = computed((): string => {
   return 'https://www.bilibili.com/watchlater/list'
@@ -32,34 +43,46 @@ function getWatchLaterUrl(bvid: string): string {
 /**
  * Get watch later list
  */
-function getAllWatchLaterList() {
+async function getAllWatchLaterList() {
+  if (isLoading.value)
+    return
   isLoading.value = true
-  watchLaterList.length = 0
-
-  api.watchlater.getAllWatchLaterList()
-    .then((res: WatchLaterResult) => {
-      if (res.code === 0)
-        Object.assign(watchLaterList, res.data.list)
-
-      isLoading.value = false
-    })
+  failed.value = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const res: WatchLaterResult = await Promise.race([
+      api.watchlater.getAllWatchLaterList(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Timeout')), 20000)
+      }),
+    ])
+    if (res.code !== 0 || !Array.isArray(res.data?.list))
+      throw new Error('Invalid watch later response')
+    watchLaterList.value = res.data.list
+    page.value = 1
+  }
+  catch {
+    failed.value = true
+  }
+  finally {
+    clearTimeout(timer)
+    isLoading.value = false
+  }
 }
 
-function deleteWatchLaterItem(index: number, aid: number) {
-  api.watchlater.removeFromWatchLater({
-    aid,
-    csrf: getCSRF(),
-  })
-    .then((res) => {
-      if (res.code === 0) {
-        watchLaterList.splice(index, 1)
-      }
-    })
+async function deleteWatchLaterItem(aid: number) {
+  const res = await api.watchlater.removeFromWatchLater({ aid, csrf: getCSRF() })
+  if (res.code === 0) {
+    watchLaterList.value = watchLaterList.value.filter(item => item.aid !== aid)
+    if (page.value > pages.value)
+      changePage(pages.value)
+  }
 }
 </script>
 
 <template>
   <div
+    ref="panel"
     style="backdrop-filter: var(--bew-filter-glass-1);"
     h="[calc(100vh-100px)]" max-h-500px important-overflow-y-overlay
     bg="$bew-elevated"
@@ -111,6 +134,14 @@ function deleteWatchLaterItem(index: number, aid: number) {
       flex="~ col gap-2"
       p="x-4"
     >
+      <div v-if="failed" text-center>
+        加载失败 <button type="button" @click="getAllWatchLaterList">重试</button>
+      </div>
+      <div v-if="watchLaterList.length" flex="~ justify-between" py-2>
+        <button type="button" :disabled="page <= 1" @click="changePage(page - 1)">上一页</button>
+        <span>共 {{ watchLaterList.length }} 条 · {{ page }} / {{ pages }}</span>
+        <button type="button" :disabled="page >= pages" @click="changePage(page + 1)">下一页</button>
+      </div>
       <!-- loading -->
       <Loading
         v-if="isLoading && watchLaterList.length === 0"
@@ -120,7 +151,7 @@ function deleteWatchLaterItem(index: number, aid: number) {
 
       <!-- empty -->
       <Empty
-        v-if="!isLoading && watchLaterList.length === 0"
+        v-if="!failed && !isLoading && watchLaterList.length === 0"
         pos="absolute top-0 left-0"
         bg="$bew-content"
         z="0" w="full" h="full"
@@ -131,7 +162,7 @@ function deleteWatchLaterItem(index: number, aid: number) {
       <!-- watchlater -->
       <TransitionGroup name="list">
         <ALink
-          v-for="(item, index) in watchLaterList"
+          v-for="item in visibleItems"
           :key="item.aid"
           :href="getWatchLaterUrl(item.bvid)"
           class="group"
@@ -161,14 +192,14 @@ function deleteWatchLaterItem(index: number, aid: number) {
                 text="white xs"
                 duration-300
                 border="rounded-full"
-                @click.stop.prevent="deleteWatchLaterItem(index, item.aid)"
+                @click.stop.prevent="deleteWatchLaterItem(item.aid)"
               >
                 <i i-mingcute:close-line />
               </div>
 
               <!-- Video -->
               <div pos="relative">
-                <img
+                <img loading="lazy" decoding="async"
                   w="150px" h-full
                   class="aspect-video"
                   :src="`${removeHttpFromUrl(
